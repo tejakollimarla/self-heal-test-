@@ -26,47 +26,132 @@ HTML = """
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Self-Healing Demo Counter</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Counter Demo App</title>
   <style>
+    * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      display: flex; align-items: center; justify-content: center;
-      min-height: 100vh; margin: 0; background: #0f172a; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 1.5rem;
+      background: #f5f5f4;
+      color: #1c1917;
     }
-    .card {
-      background: #1e293b; padding: 2.5rem 3rem; border-radius: 16px;
-      text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    .panel {
+      width: 100%;
+      max-width: 340px;
+      background: #ffffff;
+      border: 1px solid #e7e5e4;
+      border-radius: 10px;
+      padding: 1.75rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
-    h1 { font-size: 1.25rem; color: #94a3b8; margin: 0 0 1rem; }
-    #count { font-size: 4.5rem; font-weight: 700; margin: 0.5rem 0 2rem; }
-    .buttons { display: flex; gap: 0.75rem; justify-content: center; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #f0efed;
+    }
+    h1 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin: 0;
+      color: #44403c;
+      letter-spacing: -0.01em;
+    }
+    .tag {
+      font-size: 0.72rem;
+      color: #78716c;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    #count {
+      font-size: 4rem;
+      font-weight: 600;
+      line-height: 1;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      margin: 1rem 0 1.75rem;
+      color: #1c1917;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.625rem;
+    }
     button {
-      font-size: 1.25rem; font-weight: 600; padding: 0.75rem 1.5rem;
-      border: none; border-radius: 10px; cursor: pointer; color: #fff;
-      transition: transform 0.1s ease;
+      font-family: inherit;
+      font-size: 1.15rem;
+      font-weight: 500;
+      padding: 0.65rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 1px solid #d6d3d1;
+      background: #ffffff;
+      color: #1c1917;
+      transition: background 0.12s ease, border-color 0.12s ease;
     }
-    button:active { transform: scale(0.95); }
-    .dec { background: #ef4444; }
-    .reset { background: #64748b; }
-    .inc { background: #22c55e; }
+    button:hover { background: #fafaf9; border-color: #a8a29e; }
+    button:active { background: #e7e5e4; }
+    button.primary {
+      background: #1c1917;
+      border-color: #1c1917;
+      color: #ffffff;
+    }
+    button.primary:hover { background: #292524; }
+    button.primary:active { background: #0c0a09; }
+    .reset-row {
+      margin-top: 0.625rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    button.reset {
+      font-size: 0.85rem;
+      padding: 0.35rem 0.5rem;
+      border: none;
+      background: transparent;
+      color: #78716c;
+    }
+    button.reset:hover { color: #1c1917; background: transparent; text-decoration: underline; }
+    .hint {
+      font-size: 0.72rem;
+      color: #a8a29e;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Counter Demo App</h1>
-    <div id="count">{{ count }}</div>
-    <div class="buttons">
-      <button class="dec" onclick="act('/decrement')">-</button>
-      <button class="reset" onclick="act('/reset')">Reset</button>
-      <button class="inc" onclick="act('/increment')">+</button>
+  <main class="panel">
+    <div class="header">
+      <h1>Counter Demo App</h1>
+      <span class="tag">v1.0</span>
     </div>
-  </div>
+    <div id="count">{{ count }}</div>
+    <div class="controls">
+      <button type="button" aria-label="Decrease" onclick="act('/decrement')">&minus;</button>
+      <button type="button" class="primary" aria-label="Increase" onclick="act('/increment')">+</button>
+    </div>
+    <div class="reset-row">
+      <span class="hint">Keys: &minus; / +, R to reset</span>
+      <button type="button" class="reset" onclick="act('/reset')">Reset</button>
+    </div>
+  </main>
   <script>
     async function act(path) {
       const res = await fetch(path, { method: 'POST' });
       const data = await res.json();
       document.getElementById('count').textContent = data.count;
     }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '+' || e.key === '=' || e.key === 'ArrowUp') act('/increment');
+      if (e.key === '-' || e.key === '_' || e.key === 'ArrowDown') act('/decrement');
+      if (e.key.toLowerCase() === 'r') act('/reset');
+    });
   </script>
 </body>
 </html>
