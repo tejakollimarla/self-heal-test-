@@ -17,7 +17,7 @@ def decrement():
 
 
 def reset_counter():
-    state["count"] = 0
+    # state["count"] = default_count
     return state["count"]
 
 
