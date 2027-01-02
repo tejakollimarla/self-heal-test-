@@ -1,0 +1,138 @@
+name: Test and AI Self-Heal
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests with pytest
+        shell: bash
+        run: |
+          set -o pipefail
+          pytest -v --tb=short 2>&1 | tee test_output.log
+
+      - name: Upload test failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: test_output.log
+          if-no-files-found: ignore
+
+  self-heal:
+    name: AI Self-Heal
+    needs: test
+    if: >-
+      !cancelled() &&
+      needs.test.result == 'failure' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      !startsWith(github.ref_name, 'fix/ai-heal')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install target and healer dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "openai>=1.58.0" "requests==2.31.0" "python-dotenv==1.0.0"
+
+      - name: Clone AI Healer engine
+        shell: bash
+        env:
+          HEALER_ENGINE_REPO: ${{ vars.HEALER_ENGINE_REPO || 'teja-kollimarla/Self-healing-CI-CD' }}
+          HEALER_ENGINE_TOKEN: ${{ secrets.HEALER_ENGINE_TOKEN }}
+        run: |
+          rm -rf "$RUNNER_TEMP/healer-engine"
+          if [ -n "$HEALER_ENGINE_TOKEN" ]; then
+            git clone --depth 1 "https://x-access-token:${HEALER_ENGINE_TOKEN}@github.com/${HEALER_ENGINE_REPO}.git" "$RUNNER_TEMP/healer-engine"
+          else
+            git clone --depth 1 "https://github.com/${HEALER_ENGINE_REPO}.git" "$RUNNER_TEMP/healer-engine"
+          fi
+
+      - name: Download test failure log
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: test-output
+          path: .
+
+      - name: Capture test failure log if missing
+        shell: bash
+        run: |
+          if [ ! -s test_output.log ]; then
+            pytest -v --tb=short > test_output.log 2>&1 || true
+          fi
+          cat test_output.log
+
+      - name: Verify LLM API key secret
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ] && [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::Add GEMINI_API_KEY or OPENAI_API_KEY in GitHub repo Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Run AI Healer Agent
+        shell: bash
+        env:
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_BASE_URL: ${{ vars.GEMINI_BASE_URL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          GITHUB_TOKEN: ${{ secrets.HEALER_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_BASE_BRANCH: ${{ github.ref_name }}
+        run: |
+          python "$RUNNER_TEMP/healer-engine/healer/agent.py" test_output.log
+
+      - name: Upload healer log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: healer-log
+          path: healer.log
+          if-no-files-found: ignore
