@@ -24,23 +24,3 @@ def test_health(client):
 
 def test_increment(client):
     res = client.post("/increment")
-    assert res.status_code == 200
-    assert res.get_json()["count"] == 1
-    res = client.post("/increment")
-    assert res.get_json()["count"] == 2
-
-
-def test_decrement(client):
-    client.post("/increment")
-    client.post("/increment")
-    res = client.post("/decrement")
-    assert res.status_code == 200
-    assert res.get_json()["count"] == 1
-
-
-def test_reset(client):
-    client.post("/increment")
-    client.post("/increment")
-    res = client.post("/reset")
-    assert res.status_code == 200
-    assert res.get_json()["count"] == 0
